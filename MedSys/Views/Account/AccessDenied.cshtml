@@ -1,0 +1,11 @@
+﻿@{
+    ViewData["Title"] = "Access Denied";
+}
+
+<div class="container mt-5" style="max-width: 500px;">
+    <div class="alert alert-danger shadow-sm p-4">
+        <h4 class="alert-heading">Access Denied</h4>
+        <p class="mb-3">Your current role does not have permission to perform this action.</p>
+        <a asp-controller="Students" asp-action="Index" class="btn btn-outline-dark btn-sm">Back to Student Lookup</a>
+    </div>
+</div>

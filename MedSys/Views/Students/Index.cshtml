@@ -1,0 +1,315 @@
+﻿@model MedSys.Models.Student
+@{
+    ViewData["Title"] = "Instant Student Lookup";
+    var search = ViewBag.Search as string ?? "";
+    var students = ViewBag.AllStudents as List<MedSys.Models.Student> ?? new();
+    var medicines = ViewBag.Medicines as List<MedSys.Models.Medicine> ?? new();
+    var currentProvider = User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "Clinic Staff";
+    var today = DateTime.Today;
+
+    var hasAllergy = Model != null
+        && !string.IsNullOrWhiteSpace(Model.Allergies)
+        && !string.Equals(Model.Allergies.Trim(), "None", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(Model.Allergies.Trim(), "N/A", StringComparison.OrdinalIgnoreCase);
+
+    var allergyTokens = hasAllergy
+        ? Model!.Allergies.Split(new[] { ',', ';', '/', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        : Array.Empty<string>();
+}
+
+<div class="container-fluid px-0 medsys-lookup">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success py-2 px-3 small mb-3 rounded-3">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger py-2 px-3 small mb-3 rounded-3">@TempData["Error"]</div>
+    }
+
+    <!-- Top Header Row (Preclinic-inspired) -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div class="d-flex align-items-center gap-2">
+            <h4 class="mb-0 fw-bold">Instant Student Lookup</h4>
+            <span class="medsys-id-pill">Total Students : @students.Count</span>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <div class="btn-group btn-group-sm bg-white rounded-3 p-1 border" role="group" aria-label="Student list view toggle">
+                <button type="button" class="btn btn-sm active medsys-view-btn" id="btnListView">List</button>
+                <button type="button" class="btn btn-sm medsys-view-btn" id="btnGridView">Grid</button>
+            </div>
+            <a asp-action="Create" class="btn btn-primary btn-sm px-3 py-2">+ Add Student</a>
+        </div>
+    </div>
+
+    <div class="row g-3 align-items-start">
+        <!-- Left Column: Student Directory Cards + Live Filter -->
+        <div class="col-lg-5 col-xl-4">
+            <div class="card p-3">
+                <form method="get" asp-action="Index" class="d-flex gap-2 mb-3">
+                    <div class="input-group input-group-sm medsys-input-group">
+                        <span class="input-group-text">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="11" cy="11" r="7"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                        </span>
+                        <input id="studentFilterInput"
+                               type="text"
+                               name="search"
+                               value="@search"
+                               class="form-control"
+                               placeholder="Type to filter ID or Name..."
+                               autocomplete="off" />
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm px-3">Search</button>
+                </form>
+
+                <div id="studentListGroup" class="medsys-student-stack">
+                    @foreach (var s in students)
+                    {
+                        var isActive = Model != null && Model.StudentId == s.StudentId;
+                        var studentHasAllergy = !string.IsNullOrWhiteSpace(s.Allergies)
+                            && !string.Equals(s.Allergies.Trim(), "None", StringComparison.OrdinalIgnoreCase)
+                            && !string.Equals(s.Allergies.Trim(), "N/A", StringComparison.OrdinalIgnoreCase);
+
+                        <a asp-action="Index"
+                           asp-route-search="@search"
+                           asp-route-selectedId="@s.StudentId"
+                           data-filter-text="@($"{s.StudentId} {s.FullName} {s.GradeLevel}".ToLowerInvariant())"
+                           class="medsys-student-card student-item @(isActive ? "is-selected" : "")">
+                            <div class="d-flex align-items-start justify-content-between gap-2">
+                                <div class="d-flex align-items-center gap-2 min-w-0">
+                                    <div class="medsys-avatar-circle medsys-avatar-sm">
+                                        @(string.IsNullOrWhiteSpace(s.FullName) ? "S" : s.FullName.Substring(0, 1).ToUpper())
+                                    </div>
+                                    <div class="min-w-0">
+                                        <div class="fw-bold small text-truncate">@s.FullName</div>
+                                        <div class="text-muted" style="font-size: 0.76rem;">
+                                            ID: @s.StudentId &bull; Grade @s.GradeLevel
+                                        </div>
+                                    </div>
+                                </div>
+                                @if (studentHasAllergy)
+                                {
+                                    <span class="medsys-pill pill-danger">Allergy</span>
+                                }
+                            </div>
+                        </a>
+                    }
+                </div>
+
+                <div id="noFilterMatchMsg" class="text-muted small text-center py-3 d-none">
+                    No matching students in list.
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Student Details, Allergy Safety Alert, Consultation & History -->
+        <div class="col-lg-7 col-xl-8">
+            @if (Model == null)
+            {
+                <div class="card p-5 text-center text-muted">No matching student found.</div>
+            }
+            else
+            {
+                <!-- Student Header Card -->
+                <div class="card p-4 mb-3">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="medsys-avatar-circle">
+                                @(string.IsNullOrWhiteSpace(Model.FullName) ? "S" : Model.FullName.Substring(0, 1).ToUpper())
+                            </div>
+                            <div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <h4 class="mb-0 fw-bold">@Model.FullName</h4>
+                                    <span class="medsys-id-pill">ID: @Model.StudentId</span>
+                                </div>
+                                <p class="text-muted small mb-0 mt-1">
+                                    DOB: @Model.DateOfBirth.ToString("dd MMM yyyy") &bull; Gender: @Model.Gender &bull; Grade: @Model.GradeLevel
+                                </p>
+                            </div>
+                        </div>
+
+                        <a asp-action="Edit" asp-route-id="@Model.StudentId" class="btn btn-sm btn-outline-secondary px-3 bg-white">
+                            Edit Student
+                        </a>
+                    </div>
+
+                    @if (hasAllergy)
+                    {
+                        <div class="medsys-allergy-banner fw-semibold">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                <line x1="12" y1="9" x2="12" y2="13"></line>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg>
+                            <span>ALLERGY ALERT: @Model.Allergies</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="medsys-detail-box small text-muted">
+                            <strong>Allergies:</strong> None recorded
+                        </div>
+                    }
+                </div>
+
+                <!-- Log Consultation & Dispense Medicine -->
+                <div class="card p-4 mb-3">
+                    <h5 class="mb-3">Log Consultation &amp; Dispense Medicine</h5>
+                    <form asp-controller="Consultations" asp-action="Create" method="post" class="row g-2 align-items-center">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="studentId" value="@Model.StudentId" />
+
+                        <div class="col-md-3">
+                            <input type="text" name="reason" class="form-control form-control-sm" placeholder="Reason (e.g., Headache)" required />
+                        </div>
+                        <div class="col-md-3">
+                            <input type="text"
+                                   value="@currentProvider"
+                                   class="form-control form-control-sm bg-light"
+                                   title="Automatically set from logged-in staff account"
+                                   readonly />
+                        </div>
+                        <div class="col-md-3">
+                            <select name="medicineId" class="form-select form-select-sm">
+                                <option value="">-- No Medicine --</option>
+                                @foreach (var m in medicines)
+                                {
+                                    var isExpired = m.ExpiryDate.Date < today;
+                                    var isAllergic = hasAllergy && allergyTokens.Any(a =>
+                                        m.Name.Contains(a, StringComparison.OrdinalIgnoreCase) ||
+                                        a.Contains(m.Name, StringComparison.OrdinalIgnoreCase));
+                                    var isDisabled = isExpired || isAllergic;
+
+                                    <option value="@m.Id" disabled="@isDisabled">
+                                        @m.Name (@m.QuantityInStock left@(isAllergic ? ", ALLERGY" : "")@(isExpired ? ", EXPIRED" : ""))
+                                    </option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-4 col-md-1">
+                            <input type="number" name="quantityDispensed" min="0" value="0" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-8 col-md-2">
+                            <button type="submit" class="btn btn-success btn-sm w-100">Save</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Recent Consultations History -->
+                <div class="card p-4">
+                    <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
+                        <h5 class="mb-0">Recent Consultations</h5>
+                        <span class="text-muted small">@Model.Consultations.Count record(s)</span>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table medsys-clean-table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Reason</th>
+                                    <th>Provider</th>
+                                    <th>Dispensed</th>
+                                    <th class="text-end" style="width: 150px;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!Model.Consultations.Any())
+                                {
+                                    <tr>
+                                        <td colspan="5" class="text-muted text-center py-4">No consultations logged for this student yet.</td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @foreach (var c in Model.Consultations.OrderByDescending(x => x.VisitDate))
+                                    {
+                                        <tr>
+                                            <td class="text-nowrap small text-muted">@c.VisitDate.ToString("dd MMM yyyy")</td>
+                                            <td class="fw-medium">@c.Reason</td>
+                                            <td class="small">@c.Provider</td>
+                                            <td>
+                                                @if (c.Medicine != null && c.QuantityDispensed > 0)
+                                                {
+                                                    <span class="medsys-pill pill-neutral">@c.Medicine.Name (@c.QuantityDispensed)</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted small">None</span>
+                                                }
+                                            </td>
+                                            <td class="text-end">
+                                                <div class="d-inline-flex gap-1">
+                                                    <a asp-controller="Consultations" asp-action="Edit" asp-route-id="@c.Id" class="btn btn-sm btn-outline-primary py-0 px-2">Edit</a>
+                                                    @if (User.IsInRole("Admin"))
+                                                    {
+                                                        <form asp-controller="Consultations" asp-action="Delete" asp-route-id="@c.Id" method="post" class="m-0" onsubmit="return confirm('Delete consultation and restore stock?');">
+                                                            @Html.AntiForgeryToken()
+                                                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">Delete</button>
+                                                        </form>
+                                                    }
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const input = document.getElementById("studentFilterInput");
+            const items = document.querySelectorAll("#studentListGroup .student-item");
+            const emptyMsg = document.getElementById("noFilterMatchMsg");
+            const listContainer = document.getElementById("studentListGroup");
+            const btnList = document.getElementById("btnListView");
+            const btnGrid = document.getElementById("btnGridView");
+
+            function applyFilter() {
+                if (!input || !items.length) return;
+                const term = input.value.trim().toLowerCase();
+                let visibleCount = 0;
+
+                items.forEach(item => {
+                    const hay = item.getAttribute("data-filter-text") || "";
+                    const match = !term || hay.includes(term);
+                    item.classList.toggle("d-none", !match);
+                    if (match) visibleCount++;
+                });
+
+                if (emptyMsg) {
+                    emptyMsg.classList.toggle("d-none", visibleCount > 0);
+                }
+            }
+
+            if (input && items.length) {
+                input.addEventListener("input", applyFilter);
+            }
+
+            if (listContainer && btnList && btnGrid) {
+                btnList.addEventListener("click", function () {
+                    listContainer.classList.remove("is-grid");
+                    btnList.classList.add("active");
+                    btnGrid.classList.remove("active");
+                });
+
+                btnGrid.addEventListener("click", function () {
+                    listContainer.classList.add("is-grid");
+                    btnGrid.classList.add("active");
+                    btnList.classList.remove("active");
+                });
+            }
+        })();
+    </script>
+}

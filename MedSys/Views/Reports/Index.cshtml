@@ -1,0 +1,260 @@
+﻿@model MedSys.Models.ReportViewModel
+@{
+    ViewData["Title"] = "Clinic Morbidity & Inventory Report";
+    var grades = ViewBag.Grades as List<string> ?? new();
+    var today = DateTime.Today;
+    var inventory = Model.InventorySnapshot ?? new();
+
+    int maxMorbidityVisits = Model.TopReasons != null && Model.TopReasons.Any()
+        ? Math.Max(1, Model.TopReasons.Max(r => r.VisitCount))
+        : 1;
+
+    int maxGradeVisits = Model.VisitsByGrade != null && Model.VisitsByGrade.Any()
+        ? Math.Max(1, Model.VisitsByGrade.Max(g => g.VisitCount))
+        : 1;
+}
+
+<div class="container-fluid px-0 medsys-reports">
+    <!-- Filter & Export Header Card -->
+    <div class="card p-4 mb-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h4 class="mb-0 fw-bold">Clinic Morbidity &amp; Inventory Report</h4>
+                <small class="text-muted">Filtered clinical visit trends, dispensed units, and medicine stock health</small>
+            </div>
+            <a asp-action="ExportCsv"
+               asp-route-fromDate="@Model.FromDate?.ToString("yyyy-MM-dd")"
+               asp-route-toDate="@Model.ToDate?.ToString("yyyy-MM-dd")"
+               asp-route-gradeFilter="@Model.GradeFilter"
+               class="btn btn-outline-success btn-sm px-3 py-2 bg-white">
+                Export Filtered CSV
+            </a>
+        </div>
+
+        <form method="get" asp-action="Index" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">From Date</label>
+                <input type="date" name="fromDate" value="@Model.FromDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">To Date</label>
+                <input type="date" name="toDate" value="@Model.ToDate?.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Grade Level</label>
+                <select name="gradeFilter" class="form-select form-select-sm">
+                    <option value="All" selected="@(Model.GradeFilter == "All")">All Grades</option>
+                    @foreach (var g in grades)
+                    {
+                        <option value="@g" selected="@(Model.GradeFilter == g)">Grade @g</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1 py-2">Apply Filter</button>
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm px-3 py-2 bg-white">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Top 3 KPI Summary Cards -->
+    <div class="row g-3 mb-3">
+        <div class="col-md-4">
+            <div class="card p-4 medsys-top-stat h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Total Consultations</div>
+                        <div class="fs-2 fw-bold mt-1">@Model.TotalConsultations</div>
+                    </div>
+                    <div class="medsys-kpi-icon kpi-teal">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M9 11l3 3L22 4"></path>
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-4 medsys-top-stat h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Medicine Units Dispensed</div>
+                        <div class="fs-2 fw-bold mt-1">@Model.TotalMedicineUnitsDispensed</div>
+                    </div>
+                    <div class="medsys-kpi-icon kpi-slate">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M10.5 20.5 19 12a4.95 4.95 0 1 0-7-7L3.5 13.5a4.95 4.95 0 1 0 7 7Z"></path>
+                            <line x1="8.5" y1="8.5" x2="15.5" y2="15.5"></line>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-4 medsys-top-stat h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Low Stock / Expiring Soon Items</div>
+                        <div class="fs-2 fw-bold mt-1 @(Model.LowOrExpiringMedicinesCount > 0 ? "text-danger" : "")">@Model.LowOrExpiringMedicinesCount</div>
+                    </div>
+                    <div class="medsys-kpi-icon kpi-danger">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Middle Row: Morbidity Summary + Visits by Grade Level -->
+    <div class="row g-3 mb-3">
+        <div class="col-lg-7">
+            <div class="card p-4 h-100">
+                <div class="pb-3 mb-3 border-bottom">
+                    <h5 class="mb-0">Morbidity Summary (Reasons &amp; Dispensed)</h5>
+                    <small class="text-muted">Reported complaints, visit counts, and medicine units dispensed</small>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table medsys-clean-table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Complaint / Reason</th>
+                                <th style="width: 34%;">Visits</th>
+                                <th class="text-end">Units Dispensed</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.TopReasons == null || !Model.TopReasons.Any())
+                            {
+                                <tr><td colspan="3" class="text-muted text-center py-4">No consultation data for selected filter.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var r in Model.TopReasons)
+                                {
+                                    var pct = Math.Min(100, (int)Math.Round(r.VisitCount * 100.0 / maxMorbidityVisits));
+                                    <tr>
+                                        <td class="fw-semibold">@r.Reason</td>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="small fw-semibold" style="min-width: 24px;">@r.VisitCount</span>
+                                                <div class="progress medsys-progress flex-grow-1">
+                                                    <div class="progress-bar" style="width: @pct%; background-color: var(--med-primary);"></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="text-end fw-semibold">@r.TotalDispensed</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card p-4 h-100">
+                <div class="pb-3 mb-3 border-bottom">
+                    <h5 class="mb-0">Visits by Grade Level</h5>
+                    <small class="text-muted">Consultation volume across student grade levels</small>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table medsys-clean-table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Grade</th>
+                                <th style="width: 55%;">Consultations</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.VisitsByGrade == null || !Model.VisitsByGrade.Any())
+                            {
+                                <tr><td colspan="2" class="text-muted text-center py-4">No visit records.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var g in Model.VisitsByGrade)
+                                {
+                                    var pct = Math.Min(100, (int)Math.Round(g.VisitCount * 100.0 / maxGradeVisits));
+                                    <tr>
+                                        <td class="fw-semibold text-nowrap">Grade @g.GradeLevel</td>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="small fw-semibold" style="min-width: 24px;">@g.VisitCount</span>
+                                                <div class="progress medsys-progress flex-grow-1">
+                                                    <div class="progress-bar bg-info" style="width: @pct%;"></div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Card: Current Medicine Inventory Status -->
+    <div class="card p-4">
+        <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
+            <div>
+                <h5 class="mb-0">Current Medicine Inventory Status</h5>
+                <small class="text-muted">Live batch quantities, expiry dates, and stock status pills</small>
+            </div>
+            <span class="text-muted small">@inventory.Count batch(es)</span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table medsys-clean-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Medicine</th>
+                        <th>Batch #</th>
+                        <th>Expiry</th>
+                        <th>Stock</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!inventory.Any())
+                    {
+                        <tr><td colspan="5" class="text-muted text-center py-4">No medicine inventory records.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var m in inventory)
+                        {
+                            var isExpired = m.ExpiryDate.Date < today;
+                            var status = isExpired ? "Expired" : m.GetStatus(today);
+                            var pillClass = status switch
+                            {
+                                "Expired" => "pill-dark",
+                                "Low Stock" => "pill-danger",
+                                "Expiring Soon" => "pill-amber",
+                                _ => "pill-teal"
+                            };
+                            <tr>
+                                <td class="fw-semibold">@m.Name</td>
+                                <td class="small text-muted">@m.BatchNumber</td>
+                                <td class="text-nowrap small text-muted">@m.ExpiryDate.ToString("yyyy-MM-dd")</td>
+                                <td class="fw-semibold">@m.QuantityInStock</td>
+                                <td><span class="medsys-pill @pillClass">@status</span></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

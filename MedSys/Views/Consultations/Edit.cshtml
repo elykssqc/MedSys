@@ -1,0 +1,76 @@
+﻿@model MedSys.Models.Consultation
+@{
+    ViewData["Title"] = "Edit Consultation";
+    var medicines = ViewBag.Medicines as List<MedSys.Models.Medicine> ?? new();
+    var lockedProvider = ViewBag.LockedProvider as string
+        ?? (User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? Model.Provider);
+    var today = DateTime.Today;
+
+    var allergiesText = Model.Student?.Allergies ?? string.Empty;
+    var hasAllergy = !string.IsNullOrWhiteSpace(allergiesText)
+        && !string.Equals(allergiesText.Trim(), "None", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(allergiesText.Trim(), "N/A", StringComparison.OrdinalIgnoreCase);
+
+    var allergyTokens = hasAllergy
+        ? allergiesText.Split(new[] { ',', ';', '/', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        : Array.Empty<string>();
+}
+
+<div class="container mt-4" style="max-width: 640px;">
+    <div class="card shadow-sm p-4">
+        <h4 class="mb-3">Edit Consultation — @Model.Student?.FullName (@Model.StudentId)</h4>
+
+        @if (hasAllergy)
+        {
+            <div class="alert alert-danger py-2 small fw-semibold">
+                ALLERGY ALERT: @allergiesText
+            </div>
+        }
+
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+            @Html.AntiForgeryToken()
+
+            <div class="mb-3">
+                <label class="form-label">Reason</label>
+                <input type="text" name="reason" value="@Model.Reason" class="form-control" required />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Provider</label>
+                <input type="text"
+                       value="@lockedProvider"
+                       class="form-control bg-light"
+                       title="Automatically set from logged-in staff account"
+                       readonly />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Medicine</label>
+                <select name="medicineId" class="form-select">
+                    <option value="">-- No Medicine --</option>
+                    @foreach (var m in medicines)
+                    {
+                        var isExpired = m.ExpiryDate.Date < today;
+                        var isAllergic = hasAllergy && allergyTokens.Any(a =>
+                            m.Name.Contains(a, StringComparison.OrdinalIgnoreCase) ||
+                            a.Contains(m.Name, StringComparison.OrdinalIgnoreCase));
+                        var isDisabled = isExpired || isAllergic;
+                        var statusNote = isAllergic ? ", ALLERGY" : (isExpired ? ", EXPIRED" : "");
+                        var label = $"{m.Name} ({m.QuantityInStock} available{statusNote})";
+                        <option value="@m.Id" selected="@(Model.MedicineId == m.Id)" disabled="@isDisabled">@label</option>
+                    }
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Quantity Dispensed</label>
+                <input type="number" name="quantityDispensed" value="@Model.QuantityDispensed" min="0" class="form-control" />
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Save &amp; Sync Stock</button>
+                <a asp-controller="Students" asp-action="Index" asp-route-search="@Model.StudentId" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>

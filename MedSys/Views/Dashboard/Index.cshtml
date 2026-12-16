@@ -1,0 +1,267 @@
+﻿@model MedSys.Models.DashboardViewModel
+@{
+    ViewData["Title"] = "Clinic Overview Dashboard";
+    var today = DateTime.Today;
+
+    var expiredCount = Model.AlertMedicines.Count(m => m.ExpiryDate.Date < today);
+    var expiringSoonCount = Model.AlertMedicines.Count(m =>
+        m.ExpiryDate.Date >= today &&
+        string.Equals(m.GetStatus(today), "Expiring Soon", StringComparison.OrdinalIgnoreCase));
+    var lowStockItemsCount = Model.AlertMedicines.Count(m =>
+        m.ExpiryDate.Date >= today &&
+        string.Equals(m.GetStatus(today), "Low Stock", StringComparison.OrdinalIgnoreCase));
+
+    var alertTotal = Math.Max(Model.AlertMedicines.Count, 1);
+    var lowStockPct = (int)Math.Round((double)lowStockItemsCount / alertTotal * 100);
+    var expiringPct = (int)Math.Round((double)expiringSoonCount / alertTotal * 100);
+    var expiredPct = (int)Math.Round((double)expiredCount / alertTotal * 100);
+}
+
+<div class="container-fluid px-0 medsys-dashboard">
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger py-2 px-3 small mb-3 rounded-3">@TempData["Error"]</div>
+    }
+
+    <!-- Header Row -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div>
+            <h4 class="mb-0 fw-bold">Clinic Overview Dashboard</h4>
+            <small class="text-muted">@today.ToString("dddd, dd MMMM yyyy") &bull; Local Clinic Workspace</small>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-controller="Students" asp-action="Index" class="btn btn-primary btn-sm px-3 py-2">
+                + Log Consultation / Lookup
+            </a>
+            @if (User.IsInRole("Admin"))
+            {
+                <a asp-controller="Dashboard" asp-action="BackupDatabase" class="btn btn-outline-dark btn-sm px-3 py-2 bg-white">
+                    Backup DB
+                </a>
+            }
+        </div>
+    </div>
+
+    <!-- Top 4 Key Metrics -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card p-3 h-100 medsys-top-stat">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="text-muted small fw-semibold">Consultations Today</div>
+                        <div class="fs-3 fw-bold mt-1">@Model.TodayConsultationsCount</div>
+                    </div>
+                    <div class="medsys-kpi-icon kpi-teal">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <line x1="19" y1="8" x2="19" y2="14"></line>
+                            <line x1="16" y1="11" x2="22" y2="11"></line>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card p-3 h-100 medsys-top-stat">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="text-muted small fw-semibold">Registered Students</div>
+                        <div class="fs-3 fw-bold mt-1">@Model.TotalStudentsCount</div>
+                    </div>
+                    <div class="medsys-kpi-icon kpi-slate">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card p-3 h-100 medsys-top-stat">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="text-muted small fw-semibold">Low Stock Batches</div>
+                        <div class="fs-3 fw-bold text-danger mt-1">@Model.LowStockCount</div>
+                    </div>
+                    <div class="medsys-kpi-icon kpi-danger">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M10.5 20.5 19 12a4.95 4.95 0 1 0-7-7L3.5 13.5a4.95 4.95 0 1 0 7 7Z"></path>
+                            <line x1="8.5" y1="8.5" x2="15.5" y2="15.5"></line>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card p-3 h-100 medsys-top-stat">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="text-muted small fw-semibold">Expiring (30d) / Expired</div>
+                        <div class="fs-3 fw-bold text-warning-emphasis mt-1">@Model.ExpiringOrExpiredCount</div>
+                    </div>
+                    <div class="medsys-kpi-icon kpi-amber">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Operational Row: Recent Consultations + Alert Summary & Stock Watch -->
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
+                    <div>
+                        <h5 class="mb-0">Recent Consultations</h5>
+                        <small class="text-muted">Latest visits &amp; dispensed supplies</small>
+                    </div>
+                    <a asp-controller="Students" asp-action="Index" class="medsys-link-action">View all in Lookup &rarr;</a>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table medsys-clean-table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Time / Date</th>
+                                <th>Student</th>
+                                <th>Reason</th>
+                                <th>Dispensed</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.RecentConsultations.Any())
+                            {
+                                <tr><td colspan="4" class="text-muted text-center py-4">No consultations recorded yet.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var c in Model.RecentConsultations)
+                                {
+                                    <tr>
+                                        <td class="text-nowrap small text-muted">@c.VisitDate.ToString("MMM dd, HH:mm")</td>
+                                        <td>
+                                            <a asp-controller="Students"
+                                               asp-action="Index"
+                                               asp-route-selectedId="@c.StudentId"
+                                               class="medsys-student-link">
+                                                @(c.Student?.FullName ?? c.StudentId)
+                                            </a>
+                                        </td>
+                                        <td>@c.Reason</td>
+                                        <td>
+                                            @if (c.Medicine != null && c.QuantityDispensed > 0)
+                                            {
+                                                <span class="medsys-pill pill-neutral">@c.Medicine.Name (@c.QuantityDispensed)</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted small">None</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom">
+                    <div>
+                        <h5 class="mb-0">Inventory Alerts</h5>
+                        <small class="text-muted">Stock &amp; expiry watch</small>
+                    </div>
+                    <a asp-controller="Medicines" asp-action="Index" class="medsys-link-action">Manage Stock &rarr;</a>
+                </div>
+
+                @if (Model.AlertMedicines.Any())
+                {
+                    <div class="medsys-detail-box mb-3">
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span class="fw-medium">Low Stock (@lowStockItemsCount)</span>
+                                <span class="text-muted">@lowStockItemsCount of @Model.AlertMedicines.Count</span>
+                            </div>
+                            <div class="progress medsys-progress">
+                                <div class="progress-bar bg-danger" style="width: @lowStockPct%"></div>
+                            </div>
+                        </div>
+
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span class="fw-medium">Expiring Within 30d (@expiringSoonCount)</span>
+                                <span class="text-muted">@expiringSoonCount of @Model.AlertMedicines.Count</span>
+                            </div>
+                            <div class="progress medsys-progress">
+                                <div class="progress-bar bg-warning" style="width: @expiringPct%"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span class="fw-medium">Expired (@expiredCount)</span>
+                                <span class="text-muted">@expiredCount of @Model.AlertMedicines.Count</span>
+                            </div>
+                            <div class="progress medsys-progress">
+                                <div class="progress-bar bg-dark" style="width: @expiredPct%"></div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <div class="table-responsive">
+                    <table class="table medsys-clean-table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Medicine</th>
+                                <th>Stock</th>
+                                <th>Expiry</th>
+                                <th>Alert</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.AlertMedicines.Any())
+                            {
+                                <tr><td colspan="4" class="text-success text-center py-4">All medicine batches are healthy.</td></tr>
+                            }
+                            else
+                            {
+                                @foreach (var m in Model.AlertMedicines)
+                                {
+                                    var isExpired = m.ExpiryDate.Date < today;
+                                    var label = isExpired ? "Expired" : m.GetStatus(today);
+                                    var pillClass = label switch
+                                    {
+                                        "Expired" => "pill-dark",
+                                        "Low Stock" => "pill-danger",
+                                        _ => "pill-amber"
+                                    };
+                                    <tr>
+                                        <td class="fw-semibold">@m.Name</td>
+                                        <td>@m.QuantityInStock</td>
+                                        <td class="text-nowrap small text-muted">@m.ExpiryDate.ToString("yyyy-MM-dd")</td>
+                                        <td><span class="medsys-pill @pillClass">@label</span></td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

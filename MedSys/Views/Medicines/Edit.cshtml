@@ -1,0 +1,227 @@
+﻿@model MedSys.Models.Medicine
+@{
+    ViewData["Title"] = "Edit Medicine Batch";
+    var today = DateTime.Today;
+    var initialStatus = Model.ExpiryDate.Date < today ? "Expired" : Model.GetStatus(today);
+    var initialPillClass = initialStatus switch
+    {
+        "Expired" => "pill-dark",
+        "Low Stock" => "pill-danger",
+        "Expiring Soon" => "pill-amber",
+        _ => "pill-teal"
+    };
+    var initialBuffer = Model.QuantityInStock - Model.LowStockThreshold;
+    var initialDaysLeft = (Model.ExpiryDate.Date - today).Days;
+}
+
+<div class="medsys-med-editor-wrap mx-auto">
+    <!-- Top Bar with Status Pill & Back Link -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <h4 class="mb-0 fw-bold">Edit Medicine Batch</h4>
+            <small class="text-muted">Adjust batch quantity, threshold, or expiration date</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="medsys-pill @initialPillClass" id="medHeaderStatus">@initialStatus</span>
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm px-3 bg-white">
+                &larr; Back to Stock
+            </a>
+        </div>
+    </div>
+
+    <!-- Main Form Card -->
+    <div class="card p-4 mb-3">
+        <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+            @Html.AntiForgeryToken()
+
+            <div class="mb-3">
+                <label for="medEditName" class="form-label small fw-semibold">Medicine Name</label>
+                <input id="medEditName"
+                       type="text"
+                       name="name"
+                       value="@Model.Name"
+                       class="form-control"
+                       required />
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                    <label for="medEditBatch" class="form-label small fw-semibold">Batch Number</label>
+                    <input id="medEditBatch"
+                           type="text"
+                           name="batchNumber"
+                           value="@Model.BatchNumber"
+                           class="form-control"
+                           placeholder="e.g., AZ45678" />
+                </div>
+                <div class="col-sm-6">
+                    <label for="medEditExpiry" class="form-label small fw-semibold">Expiry Date</label>
+                    <input id="medEditExpiry"
+                           type="date"
+                           name="expiryDate"
+                           value="@Model.ExpiryDate.ToString("yyyy-MM-dd")"
+                           class="form-control"
+                           required />
+                </div>
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-sm-6">
+                    <label for="medEditQty" class="form-label small fw-semibold">Quantity in Stock</label>
+                    <input id="medEditQty"
+                           type="number"
+                           name="quantityInStock"
+                           min="0"
+                           value="@Model.QuantityInStock"
+                           class="form-control"
+                           required />
+                </div>
+                <div class="col-sm-6">
+                    <label for="medEditThreshold" class="form-label small fw-semibold">Low Stock Threshold</label>
+                    <input id="medEditThreshold"
+                           type="number"
+                           name="lowStockThreshold"
+                           min="1"
+                           value="@Model.LowStockThreshold"
+                           class="form-control"
+                           required />
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-3 border-top">
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary px-4">Save Batch</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary px-3 bg-white">Cancel</a>
+                </div>
+                <span class="small text-muted" id="medBatchCode">
+                    Batch ID: #@Model.Id
+                </span>
+            </div>
+        </form>
+    </div>
+
+    <!-- Bottom Inventory Telemetry Strip -->
+    <div class="row g-2">
+        <div class="col-6">
+            <div class="medsys-detail-box d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-muted" style="font-size: 0.74rem;">Stock Buffer</div>
+                    <div class="fw-bold small" id="medBufferText">
+                        @(initialBuffer >= 0 ? $"+{initialBuffer} above threshold" : $"{initialBuffer} below threshold")
+                    </div>
+                </div>
+                <span class="medsys-pill pill-neutral" id="medQtyBadge">@Model.QuantityInStock units</span>
+            </div>
+        </div>
+
+        <div class="col-6">
+            <div class="medsys-detail-box d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-muted" style="font-size: 0.74rem;">Shelf Life</div>
+                    <div class="fw-bold small" id="medShelfText">
+                        @(initialDaysLeft < 0 ? $"Expired {-initialDaysLeft}d ago" : $"{initialDaysLeft} days remaining")
+                    </div>
+                </div>
+                <span class="medsys-pill pill-neutral" id="medExpiryBadge">@Model.ExpiryDate.ToString("dd MMM yyyy")</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const batchInput = /** @@type {HTMLInputElement | null} */ (document.getElementById("medEditBatch"));
+            const expiryInput = /** @@type {HTMLInputElement | null} */ (document.getElementById("medEditExpiry"));
+            const qtyInput = /** @@type {HTMLInputElement | null} */ (document.getElementById("medEditQty"));
+            const thresholdInput = /** @@type {HTMLInputElement | null} */ (document.getElementById("medEditThreshold"));
+
+            const headerStatus = document.getElementById("medHeaderStatus");
+            const batchCode = document.getElementById("medBatchCode");
+            const bufferText = document.getElementById("medBufferText");
+            const qtyBadge = document.getElementById("medQtyBadge");
+            const shelfText = document.getElementById("medShelfText");
+            const expiryBadge = document.getElementById("medExpiryBadge");
+
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+            /** @@param {string} dateStr */
+            function parseDateLocal(dateStr) {
+                if (!dateStr) return null;
+                const parts = dateStr.split("-");
+                if (parts.length !== 3) return null;
+                const dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+                return isNaN(dt.getTime()) ? null : dt;
+            }
+
+            /** @@param {Date | null} dt */
+            function formatShortDate(dt) {
+                if (!dt) return "—";
+                return `${String(dt.getDate()).padStart(2, "0")} ${months[dt.getMonth()]} ${dt.getFullYear()}`;
+            }
+
+            function updateTelemetry() {
+                const qty = Math.max(0, parseInt(qtyInput?.value || "0", 10) || 0);
+                const threshold = Math.max(1, parseInt(thresholdInput?.value || "20", 10) || 20);
+                const batchVal = (batchInput?.value || "").trim();
+                const expDt = parseDateLocal(expiryInput?.value || "");
+
+                const now = new Date();
+                const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const msPerDay = 1000 * 60 * 60 * 24;
+
+                let statusLabel = "In Stock";
+                let statusClass = "pill-teal";
+
+                if (expDt) {
+                    const daysLeft = Math.round((expDt.getTime() - today.getTime()) / msPerDay);
+                    if (daysLeft < 0) {
+                        statusLabel = "Expired";
+                        statusClass = "pill-dark";
+                        if (shelfText) shelfText.textContent = `Expired ${-daysLeft}d ago`;
+                    } else if (daysLeft <= 30) {
+                        statusLabel = "Expiring Soon";
+                        statusClass = "pill-amber";
+                        if (shelfText) shelfText.textContent = `${daysLeft} days remaining`;
+                    } else {
+                        if (shelfText) shelfText.textContent = `${daysLeft} days remaining`;
+                    }
+                    if (expiryBadge) expiryBadge.textContent = formatShortDate(expDt);
+                } else {
+                    if (shelfText) shelfText.textContent = "—";
+                    if (expiryBadge) expiryBadge.textContent = "—";
+                }
+
+                if (statusLabel !== "Expired" && qty <= threshold) {
+                    statusLabel = "Low Stock";
+                    statusClass = "pill-danger";
+                }
+
+                const diff = qty - threshold;
+                if (bufferText) {
+                    bufferText.textContent = diff >= 0
+                        ? `+${diff} above threshold`
+                        : `${diff} below threshold`;
+                }
+                if (qtyBadge) {
+                    qtyBadge.textContent = `${qty} units`;
+                }
+                if (headerStatus) {
+                    headerStatus.textContent = statusLabel;
+                    headerStatus.className = `medsys-pill ${statusClass}`;
+                }
+                if (batchCode) {
+                    batchCode.textContent = batchVal ? `Batch: ${batchVal} • #@Model.Id` : `Batch ID: #@Model.Id`;
+                }
+            }
+
+            [batchInput, expiryInput, qtyInput, thresholdInput].forEach(el => {
+                if (!el) return;
+                el.addEventListener("input", updateTelemetry);
+                el.addEventListener("change", updateTelemetry);
+            });
+
+            updateTelemetry();
+        })();
+    </script>
+}

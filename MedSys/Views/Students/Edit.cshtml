@@ -1,0 +1,257 @@
+﻿@model MedSys.Models.Student
+@{
+    ViewData["Title"] = "Edit Student";
+    var today = DateTime.Today;
+    var age = today.Year - Model.DateOfBirth.Year;
+    if (Model.DateOfBirth.Date > today.AddYears(-age)) { age--; }
+}
+
+<div class="container-fluid px-0 medsys-edit-student">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h4 class="mb-0 fw-bold">Edit Student</h4>
+            <span class="medsys-id-pill">ID: @Model.StudentId</span>
+        </div>
+        <a asp-action="Index"
+           asp-route-selectedId="@Model.StudentId"
+           class="btn btn-outline-secondary btn-sm px-3 py-2 bg-white">
+            &larr; Back to Student Lookup
+        </a>
+    </div>
+
+    <div class="row g-3 align-items-start">
+        <!-- Left Column: Editable Form Card -->
+        <div class="col-lg-7 col-xl-8">
+            <div class="card p-4">
+                <div class="pb-3 mb-4 border-bottom">
+                    <h5 class="mb-0">Student Demographics &amp; Safety Info</h5>
+                    <small class="text-muted">Update student details and clinical allergy alerts</small>
+                </div>
+
+                <form asp-action="Edit" asp-route-id="@Model.StudentId" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mb-3">
+                        <label for="editFullName" class="form-label small fw-semibold">Full Name</label>
+                        <input id="editFullName"
+                               type="text"
+                               name="fullName"
+                               value="@Model.FullName"
+                               class="form-control"
+                               required />
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label for="editDob" class="form-label small fw-semibold">Date of Birth</label>
+                            <input id="editDob"
+                                   type="date"
+                                   name="dateOfBirth"
+                                   value="@Model.DateOfBirth.ToString("yyyy-MM-dd")"
+                                   class="form-control"
+                                   required />
+                        </div>
+                        <div class="col-md-4">
+                            <label for="editGender" class="form-label small fw-semibold">Gender</label>
+                            <select id="editGender" name="gender" class="form-select">
+                                <option value="Male" selected="@(Model.Gender == "Male")">Male</option>
+                                <option value="Female" selected="@(Model.Gender == "Female")">Female</option>
+                                <option value="Other" selected="@(Model.Gender == "Other")">Other</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="editGrade" class="form-label small fw-semibold">Grade Level</label>
+                            <input id="editGrade"
+                                   type="text"
+                                   name="gradeLevel"
+                                   value="@Model.GradeLevel"
+                                   class="form-control"
+                                   required />
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="editAllergies" class="form-label small fw-semibold">Allergies / Alerts</label>
+                        <input id="editAllergies"
+                               type="text"
+                               name="allergies"
+                               value="@Model.Allergies"
+                               class="form-control"
+                               placeholder="e.g., Penicillin, Peanuts, Aspirin — or None" />
+                        <div class="form-text small">
+                            Separate multiple allergies with commas. Enter <code>None</code> if there are no known allergies.
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 pt-2 border-top">
+                        <button type="submit" class="btn btn-primary px-4 py-2">Save Changes</button>
+                        <a asp-action="Index"
+                           asp-route-selectedId="@Model.StudentId"
+                           class="btn btn-outline-secondary px-3 py-2 bg-white">
+                            Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Right Column: Live Student & Allergy Alert Preview -->
+        <div class="col-lg-5 col-xl-4">
+            <div class="card p-4">
+                <div class="pb-3 mb-3 border-bottom">
+                    <h5 class="mb-0">Record Preview</h5>
+                    <small class="text-muted">How this student appears in Lookup &amp; safety checks</small>
+                </div>
+
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="medsys-avatar-circle" id="previewAvatar">
+                        @(string.IsNullOrWhiteSpace(Model.FullName) ? "S" : Model.FullName.Substring(0, 1).ToUpper())
+                    </div>
+                    <div class="min-w-0">
+                        <div class="fw-bold fs-6 text-truncate" id="previewName">@Model.FullName</div>
+                        <div class="small text-muted" id="previewMeta">
+                            ID: @Model.StudentId &bull; Grade @Model.GradeLevel
+                            @if (age >= 0)
+                            {
+                                <span> &bull; @age yrs</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="medsys-detail-box mb-3 small">
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-muted">Student ID</span>
+                        <span class="fw-semibold">@Model.StudentId</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-muted">Date of Birth</span>
+                        <span class="fw-semibold" id="previewDob">@Model.DateOfBirth.ToString("dd MMM yyyy")</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-muted">Gender</span>
+                        <span class="fw-semibold" id="previewGender">@Model.Gender</span>
+                    </div>
+                </div>
+
+                <div id="previewAllergyBanner" class="medsys-allergy-banner fw-semibold d-none">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                        <line x1="12" y1="9" x2="12" y2="13"></line>
+                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                    </svg>
+                    <span id="previewAllergyText"></span>
+                </div>
+
+                <div id="previewNoAllergy" class="medsys-detail-box small text-muted d-none">
+                    <strong>Allergies:</strong> None recorded
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const nameInput = document.getElementById("editFullName");
+            const dobInput = document.getElementById("editDob");
+            const genderSelect = document.getElementById("editGender");
+            const gradeInput = document.getElementById("editGrade");
+            const allergyInput = document.getElementById("editAllergies");
+
+            const avatar = document.getElementById("previewAvatar");
+            const previewName = document.getElementById("previewName");
+            const previewMeta = document.getElementById("previewMeta");
+            const previewDob = document.getElementById("previewDob");
+            const previewGender = document.getElementById("previewGender");
+            const alertBanner = document.getElementById("previewAllergyBanner");
+            const alertText = document.getElementById("previewAllergyText");
+            const noAllergyBox = document.getElementById("previewNoAllergy");
+
+            function computeAge(dateStr) {
+                if (!dateStr) return null;
+                const parts = dateStr.split("-");
+                if (parts.length !== 3) return null;
+                const y = parseInt(parts[0], 10);
+                const m = parseInt(parts[1], 10) - 1;
+                const d = parseInt(parts[2], 10);
+                const dob = new Date(y, m, d);
+                if (isNaN(dob.getTime())) return null;
+
+                const now = new Date();
+                let years = now.getFullYear() - dob.getFullYear();
+                const mDiff = now.getMonth() - dob.getMonth();
+                if (mDiff < 0 || (mDiff === 0 && now.getDate() < dob.getDate())) {
+                    years--;
+                }
+                return years;
+            }
+
+            function formatDob(dateStr) {
+                if (!dateStr) return "—";
+                const parts = dateStr.split("-");
+                if (parts.length !== 3) return dateStr;
+                const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+                const y = parseInt(parts[0], 10);
+                const m = parseInt(parts[1], 10) - 1;
+                const d = parseInt(parts[2], 10);
+                if (m < 0 || m > 11 || isNaN(d) || isNaN(y)) return dateStr;
+                return `${String(d).padStart(2, "0")} ${months[m]} ${y}`;
+            }
+
+            function updatePreview() {
+                const nameVal = (nameInput?.value || "").trim() || "Student";
+                const gradeVal = (gradeInput?.value || "").trim();
+                const genderVal = (genderSelect?.value || "").trim();
+                const dobVal = dobInput?.value || "";
+                const age = computeAge(dobVal);
+
+                if (avatar) {
+                    avatar.textContent = nameVal.charAt(0).toUpperCase() || "S";
+                }
+                if (previewName) {
+                    previewName.textContent = nameVal;
+                }
+                if (previewMeta) {
+                    const studentId = "@Model.StudentId";
+                    let meta = `ID: ${studentId}`;
+                    if (gradeVal) meta += ` • Grade ${gradeVal}`;
+                    if (age !== null && age >= 0) meta += ` • ${age} yrs`;
+                    previewMeta.textContent = meta;
+                }
+                if (previewDob) {
+                    previewDob.textContent = formatDob(dobVal);
+                }
+                if (previewGender) {
+                    previewGender.textContent = genderVal || "—";
+                }
+
+                const allergyRaw = (allergyInput?.value || "").trim();
+                const isNone = !allergyRaw ||
+                    allergyRaw.toLowerCase() === "none" ||
+                    allergyRaw.toLowerCase() === "n/a";
+
+                if (alertBanner && alertText && noAllergyBox) {
+                    if (isNone) {
+                        alertBanner.classList.add("d-none");
+                        noAllergyBox.classList.remove("d-none");
+                    } else {
+                        alertText.textContent = `ALLERGY ALERT: ${allergyRaw}`;
+                        alertBanner.classList.remove("d-none");
+                        noAllergyBox.classList.add("d-none");
+                    }
+                }
+            }
+
+            [nameInput, dobInput, genderSelect, gradeInput, allergyInput].forEach(el => {
+                if (!el) return;
+                el.addEventListener("input", updatePreview);
+                el.addEventListener("change", updatePreview);
+            });
+
+            updatePreview();
+        })();
+    </script>
+}

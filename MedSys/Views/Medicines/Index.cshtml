@@ -1,0 +1,183 @@
+﻿@model List<MedSys.Models.Medicine>
+@{
+    ViewData["Title"] = "Smart Stock Control";
+    var today = DateTime.Today;
+    var items = Model ?? new List<MedSys.Models.Medicine>();
+    var lowCount = items.Count(m => m.GetStatus(today) == "Low Stock");
+    var expCount = items.Count(m => m.GetStatus(today) == "Expiring Soon");
+    var expiredCount = items.Count(m => m.ExpiryDate.Date < today);
+}
+
+<div class="container-fluid px-0 medsys-stock">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success py-2 px-3 small mb-3 rounded-3">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger py-2 px-3 small mb-3 rounded-3">@TempData["Error"]</div>
+    }
+
+    <!-- Header Summary Card -->
+    <div class="card p-4 mb-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h4 class="mb-0 fw-bold">Smart Stock Control</h4>
+                <small class="text-muted">Monitor medicine batches, low-stock thresholds, and expiration dates</small>
+            </div>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <span class="medsys-pill pill-neutral">Batches: @items.Count</span>
+                <span class="medsys-pill pill-danger">@lowCount Low Stock</span>
+                <span class="medsys-pill pill-amber">@expCount Expiring Soon</span>
+                @if (expiredCount > 0)
+                {
+                    <span class="medsys-pill pill-dark">@expiredCount Expired</span>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Medicine Batch Card -->
+    <div class="card p-4 mb-3">
+        <h5 class="mb-3">Add Medicine Batch</h5>
+        <form asp-action="Create" method="post" class="row g-2 align-items-center">
+            @Html.AntiForgeryToken()
+            <div class="col-md-3">
+                <input type="text" name="name" class="form-control form-control-sm" placeholder="Medicine Name" required />
+            </div>
+            <div class="col-md-2">
+                <input type="text" name="batchNumber" class="form-control form-control-sm" placeholder="Batch #" />
+            </div>
+            <div class="col-md-2">
+                <input type="date" name="expiryDate" value="@today.AddMonths(6).ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-2">
+                <input type="number" name="quantityInStock" min="0" class="form-control form-control-sm" placeholder="Quantity" required />
+            </div>
+            <div class="col-md-1">
+                <input type="number" name="lowStockThreshold" min="1" value="20" class="form-control form-control-sm" title="Low stock threshold" />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm py-2 w-100">+ Add Batch</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Inventory Table Card -->
+    <div class="card p-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-3 mb-3 border-bottom">
+            <div>
+                <h5 class="mb-0">Medicine Inventory</h5>
+                <small class="text-muted">Quick-restock batches or manage expiry records</small>
+            </div>
+
+            <div class="input-group input-group-sm medsys-input-group" style="max-width: 280px;">
+                <span class="input-group-text">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </span>
+                <input type="text"
+                       id="stockFilterInput"
+                       class="form-control"
+                       placeholder="Filter medicine or batch..."
+                       autocomplete="off" />
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table medsys-clean-table align-middle mb-0" id="medicineStockTable">
+                <thead>
+                    <tr>
+                        <th>Medicine Name</th>
+                        <th>Batch #</th>
+                        <th>Expiry Date</th>
+                        <th>Live Stock</th>
+                        <th>Status</th>
+                        <th class="text-end" style="width: 265px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!items.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-muted text-center py-4">No medicine batches found.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var m in items)
+                        {
+                            var isExpired = m.ExpiryDate.Date < today;
+                            var status = isExpired ? "Expired" : m.GetStatus(today);
+                            var pillClass = status switch
+                            {
+                                "Expired" => "pill-dark",
+                                "Low Stock" => "pill-danger",
+                                "Expiring Soon" => "pill-amber",
+                                _ => "pill-teal"
+                            };
+                            <tr class="medicine-row" data-filter-text="@($"{m.Name} {m.BatchNumber} {status}".ToLowerInvariant())">
+                                <td class="fw-semibold">@m.Name</td>
+                                <td class="small text-muted">@m.BatchNumber</td>
+                                <td class="text-nowrap small text-muted">@m.ExpiryDate.ToString("yyyy-MM-dd")</td>
+                                <td class="fw-semibold">@m.QuantityInStock</td>
+                                <td><span class="medsys-pill @pillClass">@status</span></td>
+                                <td class="text-end">
+                                    <div class="d-inline-flex flex-wrap gap-1 align-items-center justify-content-end">
+                                        <form asp-action="Restock" asp-route-id="@m.Id" method="post" class="d-flex gap-1 m-0">
+                                            @Html.AntiForgeryToken()
+                                            <input type="number" name="addQuantity" min="1" value="10" class="form-control form-control-sm text-center" style="width: 68px;" />
+                                            <button type="submit" class="btn btn-sm btn-outline-success py-0 px-2">+ Stock</button>
+                                        </form>
+                                        <a asp-action="Edit" asp-route-id="@m.Id" class="btn btn-sm btn-outline-primary py-0 px-2">Edit</a>
+                                        @if (User.IsInRole("Admin"))
+                                        {
+                                            <form asp-action="Delete" asp-route-id="@m.Id" method="post" class="m-0" onsubmit="return confirm('Delete this medicine batch?');">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">Delete</button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div id="noStockMatchMsg" class="text-muted small text-center py-3 d-none">
+            No matching medicine batches found.
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const input = document.getElementById("stockFilterInput");
+            const rows = document.querySelectorAll("#medicineStockTable .medicine-row");
+            const emptyMsg = document.getElementById("noStockMatchMsg");
+
+            if (!input || !rows.length) return;
+
+            input.addEventListener("input", function () {
+                const term = input.value.trim().toLowerCase();
+                let visible = 0;
+
+                rows.forEach(row => {
+                    const hay = row.getAttribute("data-filter-text") || "";
+                    const match = !term || hay.includes(term);
+                    row.classList.toggle("d-none", !match);
+                    if (match) visible++;
+                });
+
+                if (emptyMsg) {
+                    emptyMsg.classList.toggle("d-none", visible > 0);
+                }
+            });
+        })();
+    </script>
+}
