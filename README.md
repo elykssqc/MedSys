@@ -1,5 +1,6 @@
-1. Open **MySQL 8.0 Command Line Client** and type your `root` password.
-2. Run:
+Open **MySQL 8.0 Command Line Client** and type your `root` password.
+
+Run:
    ```sql
    CREATE DATABASE IF NOT EXISTS medsys_db;
    ```
@@ -12,7 +13,6 @@
 }
 ```
 In Visual Studio Terminal, run:
-
 ```bash
 dotnet restore
 dotnet ef database update
